@@ -23,20 +23,38 @@ func getBaseDirectoryPath(repoOwner, repoName string, config config.Config) stri
 	return filepath.Join(config.BackupDir, repoOwner, repoName)
 }
 
-func getGitCloneCommand(CloneType, repoPath, repoURL string) *exec.Cmd {
+// branchArgs returns clone flags selecting a branch, only for clone types that have a working tree.
+func branchArgs(cloneType, branch string) []string {
+	if branch == "" || (cloneType != "full" && cloneType != "shallow") {
+		return nil
+	}
+	return []string{"--branch", branch}
+}
+
+// checkoutBranch switches an existing full/shallow clone to the configured branch before pulling.
+func checkoutBranch(cfg config.Config, repoPath string) error {
+	if len(branchArgs(cfg.CloneType, cfg.Branch)) == 0 {
+		return nil
+	}
+	output, err := exec.Command("git", "-C", repoPath, "checkout", cfg.Branch).CombinedOutput()
+	logger.Debugf("Checkout output: %s\n", output)
+	return err
+}
+
+func getGitCloneCommand(CloneType, branch, repoPath, repoURL string) *exec.Cmd {
 	switch CloneType {
 	case "bare":
 		logger.Debugf("Cloning repo with bare clone type: %s", repoURL)
 		return exec.Command("git", "clone", "--bare", repoURL, repoPath)
 	case "full":
 		logger.Debugf("Cloning repo with full clone type: %s", repoURL)
-		return exec.Command("git", "clone", repoURL, repoPath)
+		return exec.Command("git", append(append([]string{"clone"}, branchArgs(CloneType, branch)...), repoURL, repoPath)...)
 	case "mirror":
 		logger.Debugf("Cloning repo with mirror clone type: %s", repoURL)
 		return exec.Command("git", "clone", "--mirror", repoURL, repoPath)
 	case "shallow":
 		logger.Debugf("Cloning repo with shallow clone type: %s", repoURL)
-		return exec.Command("git", "clone", "--depth", "1", repoURL, repoPath)
+		return exec.Command("git", append(append([]string{"clone", "--depth", "1"}, branchArgs(CloneType, branch)...), repoURL, repoPath)...)
 	default:
 		logger.Debugf("[Default] Cloning repo with bare clone type: %s", repoURL)
 		return exec.Command("git", "clone", "--bare", repoURL, repoPath)
@@ -76,7 +94,7 @@ func CloneOrUpdateRepo(repoOwner, repoName string, config config.Config) {
 		logger.Info("Cloning repo: ", repoFullName)
 
 		err := retryOperation(config, func() error {
-			command := getGitCloneCommand(config.CloneType, repoPath, repoURL)
+			command := getGitCloneCommand(config.CloneType, config.Branch, repoPath, repoURL)
 			output, err := command.CombinedOutput()
 			logger.Debugf("Output: %s\n", output)
 			return err
@@ -94,6 +112,9 @@ func CloneOrUpdateRepo(repoOwner, repoName string, config config.Config) {
 		logger.Info("Updating repo: ", repoFullName)
 
 		err := retryOperation(config, func() error {
+			if err := checkoutBranch(config, repoPath); err != nil {
+				return err
+			}
 			command := getGitFetchCommand(config.CloneType, repoPath, repoURL)
 			output, err := command.CombinedOutput()
 			logger.Debugf("Output: %s\n", output)
@@ -118,7 +139,7 @@ func CloneOrUpdateRawRepo(repoOwner, repoName, repoURL string, config config.Con
 		logger.Info("Cloning raw repo: ", repoURL)
 
 		err := retryOperation(config, func() error {
-			command := getGitCloneCommand(config.CloneType, repoPath, repoURL)
+			command := getGitCloneCommand(config.CloneType, config.Branch, repoPath, repoURL)
 			output, err := command.CombinedOutput()
 			logger.Debugf("Output: %s\n", output)
 			return err
@@ -136,6 +157,9 @@ func CloneOrUpdateRawRepo(repoOwner, repoName, repoURL string, config config.Con
 		logger.Info("Updating raw repo: ", repoURL)
 
 		err := retryOperation(config, func() error {
+			if err := checkoutBranch(config, repoPath); err != nil {
+				return err
+			}
 			command := getGitFetchCommand(config.CloneType, repoPath, repoURL)
 			output, err := command.CombinedOutput()
 			logger.Debugf("Output: %s\n", output)

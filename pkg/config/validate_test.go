@@ -322,3 +322,28 @@ func TestValidateConfig(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateBranch(t *testing.T) {
+	base := Config{BackupDir: "/tmp/x", Concurrency: 1}
+	tests := []struct {
+		name      string
+		cloneType string
+		branch    string
+		wantErr   bool
+	}{
+		{"no branch, bare", "bare", "", false},
+		{"branch with full", "full", "dev", false},
+		{"branch with shallow", "shallow", "dev", false},
+		{"branch with bare", "bare", "dev", true},
+		{"branch with mirror", "mirror", "dev", true},
+		{"option-like branch", "full", "--upload-pack=x", true},
+	}
+	for _, tt := range tests {
+		cfg := base
+		cfg.CloneType, cfg.Branch = tt.cloneType, tt.branch
+		cfg.RawGitURLs = []string{"https://github.com/u/r.git"}
+		if err := ValidateConfig(cfg); (err != nil) != tt.wantErr {
+			t.Errorf("%s: err=%v wantErr=%v", tt.name, err, tt.wantErr)
+		}
+	}
+}

@@ -47,6 +47,16 @@ func ValidateConfig(cfg Config) error {
 		return fmt.Errorf("clone_type can only be `bare`, `full`, `mirror` or `shallow`")
 	}
 
+	// A working tree is needed to check out a branch; also guard against option injection
+	if cfg.Branch != "" {
+		if cfg.CloneType != "full" && cfg.CloneType != "shallow" {
+			return fmt.Errorf("branch can only be used with clone_type `full` or `shallow`")
+		}
+		if strings.HasPrefix(cfg.Branch, "-") {
+			return fmt.Errorf("branch cannot start with `-`")
+		}
+	}
+
 	// Validate concurrency
 	if cfg.Concurrency < 1 || cfg.Concurrency > 20 {
 		return fmt.Errorf("concurrency must be between 1 and 20")

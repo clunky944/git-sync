@@ -63,6 +63,7 @@ type Config struct {
 	Workspace     string             `mapstructure:"workspace"`
 	Cron          string             `mapstructure:"cron"`
 	CloneType     string             `mapstructure:"clone_type"`
+	Branch        string             `mapstructure:"branch"` // Optional: branch to check out (full/shallow clone types only)
 	RawGitURLs    []string           `mapstructure:"raw_git_urls"`
 	Concurrency   int                `mapstructure:"concurrency"`
 	Retry         RetryConfig        `mapstructure:"retry"`
@@ -157,6 +158,7 @@ func SaveConfig(config Config, cfgFile string) error {
 	viper.Set("workspace", config.Workspace)
 	viper.Set("cron", config.Cron)
 	viper.Set("clone_type", config.CloneType)
+	viper.Set("branch", config.Branch)
 	viper.Set("raw_git_urls", config.RawGitURLs)
 	viper.Set("concurrency", config.Concurrency)
 	viper.Set("retry", config.Retry)
